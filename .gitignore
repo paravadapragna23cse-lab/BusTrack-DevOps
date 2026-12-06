@@ -1,0 +1,16 @@
+target/
+.env
+.idea/
+.vscode/
+*.log
+*.tfstate
+*.tfstate.*
+.terraform/
+*.pem
+
+target/
+.env
+*.log
+.terraform/
+*tfstate*
+*.pem
