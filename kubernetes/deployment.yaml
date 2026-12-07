@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bustrack
+  namespace: bustrack
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bustrack
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        app: bustrack
+    spec:
+      containers:
+        - name: bustrack
+          image: bustrack:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8081
+          env:
+            - name: SERVER_ADDRESS
+              value: "0.0.0.0"
+            - name: DB_URL
+              value: jdbc:mysql://mysql:3306/bustrack
+            - name: DB_USER
+              value: bustrack
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: bustrack-db
+                  key: DB_PASSWORD
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Xmx256m"
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8081
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+
