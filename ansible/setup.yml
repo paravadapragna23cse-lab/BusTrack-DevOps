@@ -1,0 +1,21 @@
+---
+- name: Configure BusTrack environment
+  hosts: servers
+  tasks:
+    - name: Check Java installation
+      ansible.builtin.command: java -version
+      changed_when: false
+
+    - name: Check Docker installation
+      ansible.builtin.command: docker --version
+      changed_when: false
+
+    - name: Create deployment directory
+      ansible.builtin.file:
+        path: /home/pragn/BusTrack/deployment
+        state: directory
+        mode: '0755'
+
+    - name: Display completion message
+      ansible.builtin.debug:
+        msg: "BusTrack environment configured successfully"

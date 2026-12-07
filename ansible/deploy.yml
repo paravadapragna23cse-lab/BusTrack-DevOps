@@ -1,0 +1,37 @@
+---
+- name: Deploy BusTrack application
+  hosts: servers
+
+  tasks:
+    - name: Validate Docker Compose configuration
+      ansible.builtin.command: docker compose config --quiet
+      args:
+        chdir: /home/pragn/BusTrack
+      changed_when: false
+
+    - name: Start BusTrack and MySQL
+      ansible.builtin.command: docker compose up -d --no-build --no-recreate --pull never
+      args:
+        chdir: /home/pragn/BusTrack
+
+    - name: Verify application health
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8084/actuator/health
+        method: GET
+        status_code: 200
+        return_content: true
+        use_proxy: false
+      register: health
+      until: health.status == 200 and (health.json.status | default('')) == 'UP'
+      retries: 30
+      delay: 5
+
+    - name: Verify Bus REST API
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8084/api/buses
+        status_code: 200
+        use_proxy: false
+
+    - name: Display deployment result
+      ansible.builtin.debug:
+        msg: "BusTrack deployed successfully using Ansible"
