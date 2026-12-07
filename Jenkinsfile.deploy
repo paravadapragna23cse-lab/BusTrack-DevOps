@@ -1,0 +1,43 @@
+pipeline {
+    agent any
+    options {
+        skipDefaultCheckout()
+        disableConcurrentBuilds()
+        timeout(time: 20, unit: 'MINUTES')
+    }
+    triggers { pollSCM('H/5 * * * *') }
+    stages {
+        stage('Checkout') { steps { checkout scm } }
+        stage('Build and Test') {
+            steps { sh 'mvn -B clean package' }
+            post {
+                always { junit testResults: 'target/surefire-reports/*.xml', allowEmptyResults: true }
+                success { archiveArtifacts artifacts: 'target/bustrack-1.0.0.jar', fingerprint: true }
+            }
+        }
+        stage('Docker Build') {
+            steps { sh 'docker compose -p bustrack -f docker-compose.yml build app' }
+        }
+        stage('Deploy') {
+            steps { sh 'docker compose -p bustrack -f docker-compose.yml up -d --no-build --wait --wait-timeout 180' }
+        }
+        stage('Verify') {
+            steps {
+                sh '''#!/bin/sh
+set -eu
+for attempt in $(seq 1 60); do
+    if curl --noproxy '*' -fsS --max-time 3 http://127.0.0.1:8084/actuator/health > deploy-health.json 2>/dev/null && grep -q '"status":"UP"' deploy-health.json; then
+        cat deploy-health.json
+        curl --noproxy '*' -fsS --max-time 5 http://127.0.0.1:8084/api/buses > /dev/null
+        echo "BusTrack container deployment verified."
+        exit 0
+    fi
+    sleep 2
+done
+docker compose -p bustrack -f docker-compose.yml logs --tail=80 app
+exit 1
+'''
+            }
+        }
+    }
+}
